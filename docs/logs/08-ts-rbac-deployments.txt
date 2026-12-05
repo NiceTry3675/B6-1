@@ -1,0 +1,36 @@
+# TS-3 원본 로그 발췌 — az vm create 권한 오류와 역할 변경 반영 지연 (서비스 주체 세션)
+## 19:56:17 최초 VM 생성 시도
+$ ./infra/20-vm.sh
+[1/2] VM vm-web 생성 (Standard_B2ats_v2, Canonical:ubuntu-24_04-lts:server:latest)
+azure.core.exceptions.HttpResponseError: (AuthorizationFailed) The client '<GUID>' with object id '<GUID>' does not have authorization to perform action 'Microsoft.Resources/deployments/write' over scope '/subscriptions/<GUID>/resourcegroups/rg-b6-1/providers/
+RuntimeError: The content for this response was already consumed
+
+## 19:56:46 [Owner] 커스텀 역할에 deployments 작업 5개 추가 → az role definition update 응답
+Microsoft.Resources/deployments/read | write | validate/action | operations/read | operationStatuses/read  (총 48개)
+
+## 19:57:41~20:02:27 [SP] 빈 템플릿 배포로 write 권한 확인 (20초 간격)
+19:57:41 시도 1: AuthorizationFailed
+19:58:02 시도 2: AuthorizationFailed
+20:00:05 시도 8: AuthorizationFailed
+20:02:07 시도 14: AuthorizationFailed
+20:02:27 시도 15: AuthorizationFailed
+   (시도 3~13 동일하게 AuthorizationFailed — 생략)
+
+## 20:00:25 [Owner] 같은 역할 정의를 두 범위에서 직접 GET
+GET /subscriptions/<GUID>/providers/Microsoft.Authorization/roleDefinitions/<GUID>          → actions 48, updatedOn 10:56:43Z
+GET /subscriptions/<GUID>/resourceGroups/rg-b6-1/providers/.../roleDefinitions/<GUID>       → actions 43, updatedOn 10:49:47Z (변경 전 사본)
+## 20:01:59 [Owner] RG 범위 GET 재확인                                                       → actions 48, updatedOn 10:56:43Z (사본 갱신됨)
+
+## 20:02:40 [SP] 토큰 재발급 (az logout → az login --service-principal)
+기존 토큰 만료: 2026-12-05 20:50:51  →  새 토큰 만료: 2026-12-05 21:02:43
+$ az deployment group create -g rg-b6-1 -n perm-probe --template-file empty.json
+Succeeded
+deployments/write 허용됨: 2026-12-05 20:03:19 (시도 16)
+
+## 20:03:32 VM 생성 재시도
+[1/2] VM vm-web 생성 (Standard_B2ats_v2, Canonical:ubuntu-24_04-lts:server:latest)
+WARNING: Consider upgrading security for your workloads using Azure Trusted Launch VMs. To know more about Trusted Launch, please visit https://aka.ms/TrustedLaunch.
+[2/2] 상태 확인
+Name    Size               Power       PublicIp      PrivateIp
+------  -----------------  ----------  ------------  -----------
+vm-web  Standard_B2ats_v2  VM running  20.249.58.78  10.0.1.4

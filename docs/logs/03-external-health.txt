@@ -1,0 +1,15 @@
+# (B) 외부(로컬 PC, 인터넷 경유)에서 헬스체크 호출 — 2026-12-05 20:05:16 KST
+$ curl -i http://20.249.58.78/health
+HTTP/1.1 200 OK
+Server: nginx
+Date: Sat, 05 Dec 2026 11:05:16 GMT
+Content-Type: text/plain
+Content-Length: 3
+Connection: keep-alive
+
+OK
+
+$ curl -s -o /dev/null -w 'GET / -> %{http_code} (%{size_download} bytes, %{time_total}s)\n' http://20.249.58.78/
+GET / -> 200 (1543 bytes, 0.015157s)
+$ curl -s http://20.249.58.78/ | grep -o '<h1>.*</h1>'
+<h1>Hello Cloud</h1>

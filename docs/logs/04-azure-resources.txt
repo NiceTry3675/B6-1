@@ -1,0 +1,56 @@
+# az CLI 세션: servicePrincipal (sp-b6-1-web-operator) — 2026-12-05 20:05:37 KST
+$ az resource list -g rg-b6-1 -o table
+Name           Type                                     Location
+-------------  ---------------------------------------  ------------
+osdisk-vm-web  Microsoft.Compute/disks                  koreacentral
+vm-web         Microsoft.Compute/virtualMachines        koreacentral
+nic-web        Microsoft.Network/networkInterfaces      koreacentral
+nsg-web        Microsoft.Network/networkSecurityGroups  koreacentral
+pip-web        Microsoft.Network/publicIPAddresses      koreacentral
+rt-public      Microsoft.Network/routeTables            koreacentral
+vnet-b6-1      Microsoft.Network/virtualNetworks        koreacentral
+
+$ az network vnet show -g rg-b6-1 -n vnet-b6-1  (VNet/Subnet + 연결된 RT·NSG)
+{
+  "cidr": "10.0.0.0/16",
+  "nsg": "…/networkSecurityGroups/nsg-web",
+  "routeTable": "…/routeTables/rt-public",
+  "subnet": "snet-public",
+  "subnetCidr": "10.0.1.0/24",
+  "vnet": "vnet-b6-1"
+}
+
+$ az network route-table route list -g rg-b6-1 --route-table-name rt-public -o table
+Name                 Prefix     NextHop    State
+-------------------  ---------  ---------  ---------
+default-to-internet  0.0.0.0/0  Internet   Succeeded
+
+$ az network nsg rule list -g rg-b6-1 --nsg-name nsg-web --include-default -o table
+Priority    Name                           Access    Proto    Port    Source
+----------  -----------------------------  --------  -------  ------  -----------------
+100         Allow-HTTP-Internet            Allow     Tcp      80      0.0.0.0/0
+110         Allow-SSH-MyIP                 Allow     Tcp      22      121.135.x.x/32
+65000       AllowVnetInBound               Allow     *        *       VirtualNetwork
+65001       AllowAzureLoadBalancerInBound  Allow     *        *       AzureLoadBalancer
+65500       DenyAllInBound                 Deny      *        *       *
+
+$ az network public-ip show -g rg-b6-1 -n pip-web
+{
+  "allocation": "Static",
+  "attachedTo": "…/networkInterfaces/nic-web/ipConfigurations/ipconfig1",
+  "ip": "20.249.58.78",
+  "sku": "Standard"
+}
+
+$ az vm show -g rg-b6-1 -n vm-web -d
+{
+  "image": "ubuntu-24_04-lts:server",
+  "name": "vm-web",
+  "osDisk": "osdisk-vm-web",
+  "osDiskGB": 30,
+  "disablePasswordAuthentication": true,
+  "power": "VM running",
+  "privateIp": "10.0.1.4",
+  "publicIp": "20.249.58.78",
+  "size": "Standard_B2ats_v2"
+}

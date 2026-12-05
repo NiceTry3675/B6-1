@@ -1,0 +1,67 @@
+# [재현] NSG HTTP 규칙의 포트를 80 → 8080 으로 잘못 수정 (흔한 오타 시나리오) — 2026-12-05 20:07:51 KST
+$ az network nsg rule update -g rg-b6-1 --nsg-name nsg-web -n Allow-HTTP-Internet --destination-port-ranges 8080
+Allow-HTTP-Internet	8080	Succeeded
+
+## 1) 증상 — 외부에서 접속 (로컬 PC) 20:08:02
+$ curl -sv --max-time 8 http://20.249.58.78/health
+*   Trying 20.249.58.78:80...
+* Connection timed out after 8007 milliseconds
+* Closing connection
+(curl exit code: 28)
+
+## 2) 가설 분리 — 서버(VM/Nginx) 문제인가, 경로(NSG/라우팅) 문제인가?
+$ ssh azureuser@20.249.58.78   # SSH(22)는 접속됨 → VM 기동·공인 IP·라우팅은 정상
+azureuser@vm-web:~$ systemctl is-active nginx
+active
+azureuser@vm-web:~$ sudo ss -tlnp | grep ':80 '
+LISTEN 0.0.0.0:80
+azureuser@vm-web:~$ curl -s -o /dev/null -w '%{http_code}\n' http://localhost/health
+200
+azureuser@vm-web:~$ sudo ufw status
+Status: inactive
+azureuser@vm-web:~$ sudo tail -n 3 /var/log/nginx/access.log   # 외부 요청이 서버에 도달했다면 기록이 남아야 함
+35.210.9.177 - - [05/Dec/2026:11:07:36 +0000] "POST / HTTP/1.1" 405 150 "-" "Mozilla/5.0 (compatible)"
+35.210.9.177 - - [05/Dec/2026:11:07:37 +0000] "GET /downloads/ HTTP/1.1" 404 146 "-" "Mozilla/5.0 (compatible)"
+35.210.9.177 - - [05/Dec/2026:11:07:37 +0000] "OPTIONS / HTTP/1.1" 405 150 "-" "Mozilla/5.0 (compatible)"
+  ↳ 주의: /health는 nginx 설정에서 access_log off → 도달 여부 판단은 로그가 남는 '/'로 다시 확인
+$ curl -s --max-time 8 -o /dev/null -w '%{http_code}\n' -A 'b6-1-ts-probe' http://20.249.58.78/   # 20:08:29
+000
+(curl exit code: 28)
+azureuser@vm-web:~$ sudo grep -c 'b6-1-ts-probe' /var/log/nginx/access.log
+0
+  ↳ 0건: 외부 요청 패킷이 VM까지 오지 못함 → VM 앞단(NSG)에서 차단된 것으로 범위 축소
+
+## 3) 검증 — NIC에 실제 적용되는 유효 보안 규칙 (서비스 주체)
+$ az network nic list-effective-nsg -g rg-b6-1 -n nic-web  (Inbound만)
+Name                                                Priority    Access    Port       Source
+--------------------------------------------------  ----------  --------  ---------  -----------------
+securityRules/Allow-HTTP-Internet                   100         Allow     8080-8080  0.0.0.0/0
+securityRules/Allow-SSH-MyIP                        110         Allow     22-22      121.135.x.x/32
+defaultSecurityRules/AllowVnetInBound               65000       Allow     0-65535    VirtualNetwork
+defaultSecurityRules/AllowAzureLoadBalancerInBound  65001       Allow     0-65535    AzureLoadBalancer
+defaultSecurityRules/DenyAllInBound                 65500       Deny      0-65535    0.0.0.0/0,::/0
+
+## 4) 검증 — Network Watcher IP 흐름 확인 (Owner 계정, 읽기 전용 진단)
+$ az network watcher test-ip-flow --vm vm-web --direction Inbound --protocol TCP --local 10.0.1.4:80 --remote 203.0.113.10:50000
+{
+  "access": "Deny",
+  "ruleName": "defaultSecurityRules/DenyAllInBound"
+}
+
+## 5) 조치 — 규칙 포트를 80으로 복구 (서비스 주체) 20:09:24
+$ az network nsg rule update -g rg-b6-1 --nsg-name nsg-web -n Allow-HTTP-Internet --destination-port-ranges 80
+Allow-HTTP-Internet	80	Succeeded
+$ az network watcher test-ip-flow ... --local 10.0.1.4:80 --remote 203.0.113.10:50000
+{
+  "access": "Allow",
+  "ruleName": "securityRules/Allow-HTTP-Internet"
+}
+
+## 6) 결과 — 외부 재접속 20:09:40
+$ curl -si http://20.249.58.78/health
+HTTP/1.1 200 OK
+OK
+$ curl -s -o /dev/null -w '%{http_code}\n' -A 'b6-1-ts-probe-after' http://20.249.58.78/
+200
+azureuser@vm-web:~$ sudo grep 'b6-1-ts-probe' /var/log/nginx/access.log | cut -c1-120
+121.135.x.x - - [05/Dec/2026:11:09:40 +0000] "GET / HTTP/1.1" 200 1543 "-" "b6-1-ts-probe-after"

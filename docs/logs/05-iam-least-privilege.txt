@@ -1,0 +1,27 @@
+# [Owner 계정으로 조회] 서비스 주체에 부여된 권한 — 2026-12-05 20:06:08 KST
+$ az role assignment list --assignee <sp-b6-1-web-operator> --all -o table
+Role                     Scope
+-----------------------  --------------------------------------------------------------------------
+B6-1 Web Infra Operator  /subscriptions/<GUID>/resourceGroups/rg-b6-1
+$ az role definition list --name 'B6-1 Web Infra Operator' (작업 수 요약)
+{
+  "assignableScopes": "/subscriptions/<GUID>/resourceGroups/rg-b6-1",
+  "compute": 11,
+  "dataActions": 0,
+  "network": 31,
+  "resources": 6,
+  "total": 48,
+  "wildcard": 0
+}
+
+# [서비스 주체로 실행] 범위 밖/무관 서비스/권한 상승 시도는 모두 거부되어야 한다
+$ az group show -n <other-rg>                      # 다른 리소스 그룹
+AuthorizationFailed) The client '<GUID>' with object id '<GUID>' does not have authorization to perform action 'Microsoft.Resources/subscriptions/resourcegroups/read'
+$ az group create -n rg-b6-1-extra -l koreacentral  # 새 리소스 그룹 생성
+AuthorizationFailed) The client '<GUID>' with object id '<GUID>' does not have authorization to perform action 'Microsoft.Resources/subscriptions/resourcegroups/write'
+$ az storage account create -g rg-b6-1 -n b61denytest01 # 무관 서비스(Storage, AWS S3 대응)
+ERROR: (SubscriptionNotFound) Subscription <GUID> was not found.   # Storage 공급자 미등록 → RBAC 판정 전 단계에서 실패
+$ az rest --method put --url .../resourceGroups/rg-b6-1/providers/Microsoft.Storage/storageAccounts/b61denytest01  # ARM에 직접 요청
+AuthorizationFailed) The client '<GUID>' with object id '<GUID>' does not have authorization to perform action 'Microsoft.Storage/storageAccounts/write'
+$ az role assignment create --role Owner --assignee <self> --scope rg-b6-1  # 권한 상승
+AuthorizationFailed) The client '<GUID>' with object id '<GUID>' does not have authorization to perform action 'Microsoft.Authorization/roleAssignments/write'

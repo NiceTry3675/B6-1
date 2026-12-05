@@ -1,0 +1,6 @@
+# SSH 소스 제한 확인: VM이 자기 공인 IP로 나갔다 들어오면(헤어핀) 출발지가 20.249.58.78 가 되어 '내 IP/32'가 아니다
+azureuser@vm-web:~$ curl -s -o /dev/null -w '80 -> %{http_code}\n' --max-time 5 http://20.249.58.78/     # 규칙 100 (0.0.0.0/0)
+80 -> 200
+azureuser@vm-web:~$ nc -vz -w 5 20.249.58.78 22                                              # 규칙 110 (내 IP/32만)
+nc: connect to 20.249.58.78 port 22 (tcp) timed out: Operation now in progress
+(exit 1) → 22번은 출발지가 허용 목록에 없어 DenyAllInBound로 차단

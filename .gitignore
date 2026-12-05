@@ -1,0 +1,8 @@
+# 자격 증명/로컬 상태는 절대 커밋하지 않는다
+*.pem
+*.key
+.azure/
+.azure-b6-1/
+.env
+.DS_Store
+evaluation.md

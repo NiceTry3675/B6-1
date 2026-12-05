@@ -1,0 +1,186 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1110" viewBox="0 0 1600 1110">
+  <defs>
+    <style>
+      text { font-family: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; fill: #1d2733; }
+      .mono { font-family: Menlo, Consolas, monospace; }
+      .t { font-size: 15px; }
+      .s { font-size: 13px; fill: #4a5866; }
+      .b { font-weight: 700; }
+      .h { font-size: 17px; font-weight: 700; }
+      .lbl { font-size: 14px; font-weight: 700; }
+    </style>
+    <marker id="aB" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1f6feb"/></marker>
+    <marker id="aG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1a7f37"/></marker>
+    <marker id="aO" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c2410c"/></marker>
+    <marker id="aP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8250df"/></marker>
+    <marker id="aK" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#57606a"/></marker>
+  </defs>
+
+  <rect width="1600" height="1110" fill="#ffffff"/>
+
+  <!-- 제목 -->
+  <text x="40" y="50" style="font-size:28px;font-weight:700">B6-1 웹 서비스 인프라 아키텍처 — Azure · Korea Central (서울)</text>
+  <text x="40" y="82" class="t" style="fill:#4a5866">AWS 요구사항 대응: VPC→VNet · Subnet→Subnet · Internet Gateway→Internet 경로(next hop) · Security Group→NSG · EC2→VM · EBS→Managed Disk · Elastic IP→Static Public IP · IAM→Entra 서비스 주체 + RBAC</text>
+
+  <!-- ===== 외부 (왼쪽) ===== -->
+  <rect x="40" y="195" width="230" height="100" rx="10" fill="#eef4ff" stroke="#1f6feb" stroke-width="1.5"/>
+  <text x="56" y="222" class="h">인터넷 사용자</text>
+  <text x="56" y="245" class="t">브라우저 / curl</text>
+  <text x="56" y="266" class="s mono">출발지 0.0.0.0/0</text>
+  <text x="56" y="285" class="s mono">http://20.249.58.78</text>
+
+  <rect x="40" y="415" width="230" height="115" rx="10" fill="#eefaf1" stroke="#1a7f37" stroke-width="1.5"/>
+  <text x="56" y="442" class="h">학습자 PC</text>
+  <text x="56" y="465" class="s mono">출발지 내 IP/32</text>
+  <text x="56" y="486" class="t">SSH :22 (공개키 인증)</text>
+  <text x="56" y="508" class="t">az CLI (서비스 주체 로그인)</text>
+
+  <rect x="40" y="590" width="230" height="80" rx="10" fill="#f6f0ff" stroke="#8250df" stroke-width="1.5"/>
+  <text x="56" y="617" class="h">Azure Resource Manager</text>
+  <text x="56" y="640" class="s">관리 API (control plane)</text>
+  <text x="56" y="659" class="s">요청마다 RBAC 권한 검사</text>
+
+  <rect x="40" y="760" width="230" height="80" rx="10" fill="#fff4e8" stroke="#c2410c" stroke-width="1.5"/>
+  <text x="56" y="787" class="h">외부 인터넷</text>
+  <text x="56" y="810" class="s mono">https://example.com</text>
+  <text x="56" y="829" class="s">apt 저장소 등 (아웃바운드 대상)</text>
+
+  <!-- ===== Azure 경계 ===== -->
+  <rect x="320" y="125" width="880" height="770" rx="14" fill="#f7f9fb" stroke="#0078d4" stroke-width="2"/>
+  <text x="340" y="153" class="lbl" style="fill:#0078d4">Azure 구독 (Azure for Students) · 리전 koreacentral</text>
+
+  <rect x="345" y="170" width="830" height="705" rx="12" fill="none" stroke="#6b7a88" stroke-width="1.5" stroke-dasharray="7 5"/>
+  <text x="362" y="195" class="lbl" style="fill:#4a5866">Resource Group: rg-b6-1 (태그 cleanup=required → 실습 후 일괄 삭제 단위)</text>
+
+  <!-- VNet -->
+  <rect x="430" y="220" width="740" height="560" rx="12" fill="#ffffff" stroke="#0078d4" stroke-width="2"/>
+  <text x="520" y="248" class="h" style="fill:#0078d4">VNet: vnet-b6-1 · 10.0.0.0/16 (AWS VPC)</text>
+
+  <!-- Public Subnet -->
+  <rect x="540" y="290" width="600" height="420" rx="10" fill="#f2f8ff" stroke="#3b82c4" stroke-width="1.8"/>
+  <text x="556" y="320" class="h" style="fill:#1f4f82">Public Subnet: snet-public · 10.0.1.0/24</text>
+
+  <!-- NSG 배지 (서브넷 경계) -->
+  <rect x="900" y="272" width="220" height="38" rx="8" fill="#fde8e8" stroke="#cf222e" stroke-width="1.5"/>
+  <text x="912" y="297" class="lbl" style="fill:#a40e26">NSG: nsg-web (서브넷에 연결)</text>
+
+  <!-- Route Table 배지 (서브넷 경계) -->
+  <rect x="560" y="692" width="300" height="38" rx="8" fill="#fff4e8" stroke="#c2410c" stroke-width="1.5"/>
+  <text x="574" y="717" class="lbl" style="fill:#9a3412">Route Table: rt-public (서브넷에 연결)</text>
+
+  <!-- Internet Gateway 역할 -->
+  <rect x="358" y="395" width="144" height="130" rx="10" fill="#e8f3ff" stroke="#0078d4" stroke-width="2"/>
+  <text x="372" y="421" class="lbl" style="fill:#0b4f8a">Internet Gateway</text>
+  <text x="372" y="442" class="s">Azure는 별도 리소스</text>
+  <text x="372" y="460" class="s">없이 기본 제공되는</text>
+  <text x="372" y="478" class="s">Internet next hop</text>
+  <text x="372" y="500" class="s">(Azure 엣지)</text>
+
+  <!-- Public IP -->
+  <rect x="565" y="400" width="180" height="110" rx="10" fill="#ffffff" stroke="#0078d4" stroke-width="1.5"/>
+  <text x="579" y="425" class="lbl">Public IP: pip-web</text>
+  <text x="579" y="448" class="t mono">20.249.58.78</text>
+  <text x="579" y="470" class="s">Static · Standard SKU</text>
+  <text x="579" y="489" class="s">(AWS Elastic IP 대응)</text>
+  <text x="579" y="505" class="s">1:1 NAT → 10.0.1.4</text>
+
+  <!-- VM -->
+  <rect x="790" y="330" width="320" height="350" rx="10" fill="#ffffff" stroke="#1d2733" stroke-width="1.8"/>
+  <text x="806" y="356" class="h">VM: vm-web (AWS EC2 대응)</text>
+  <text x="806" y="378" class="s">Standard_B2ats_v2 · Ubuntu 24.04 LTS</text>
+
+  <rect x="805" y="395" width="290" height="50" rx="8" fill="#f6f8fa" stroke="#8c959f"/>
+  <text x="819" y="417" class="lbl">NIC: nic-web</text>
+  <text x="819" y="436" class="s mono">Private IP 10.0.1.4</text>
+
+  <rect x="805" y="462" width="290" height="105" rx="8" fill="#eefaf1" stroke="#1a7f37"/>
+  <text x="819" y="486" class="lbl" style="fill:#116329">Nginx (systemd) :80</text>
+  <text x="819" y="508" class="s mono">GET /       → Hello Cloud 페이지</text>
+  <text x="819" y="528" class="s mono">GET /health → 200 "OK"</text>
+  <text x="819" y="552" class="s">sshd :22 (비밀번호 로그인 비활성화)</text>
+
+  <rect x="805" y="584" width="290" height="80" rx="8" fill="#f6f8fa" stroke="#8c959f"/>
+  <text x="819" y="607" class="lbl">OS Disk: osdisk-vm-web</text>
+  <text x="819" y="628" class="s">Managed Disk 30 GiB StandardSSD_LRS</text>
+  <text x="819" y="648" class="s">(AWS EBS 대응 · VM 삭제 시 함께 삭제)</text>
+
+  <!-- ===== 오른쪽 패널 ===== -->
+  <!-- NSG 규칙 -->
+  <rect x="1225" y="125" width="345" height="265" rx="12" fill="#fff8f8" stroke="#cf222e" stroke-width="1.5"/>
+  <text x="1241" y="153" class="h" style="fill:#a40e26">NSG 인바운드 규칙 (nsg-web)</text>
+  <text x="1241" y="180" class="s b">우선순위 · 동작 · 포트 · 출발지</text>
+  <text x="1241" y="204" class="t mono">100   Allow TCP 80 ← 0.0.0.0/0</text>
+  <text x="1241" y="228" class="t mono">110   Allow TCP 22 ← 내 IP/32</text>
+  <text x="1241" y="252" class="s mono">65000 AllowVnetInBound (기본)</text>
+  <text x="1241" y="273" class="s mono">65001 AllowAzureLBInBound (기본)</text>
+  <text x="1241" y="297" class="t mono b" style="fill:#a40e26">65500 DenyAllInBound (기본)</text>
+  <text x="1241" y="325" class="s">· 0.0.0.0/0 전체 포트(0-65535) 허용 규칙 없음</text>
+  <text x="1241" y="346" class="s">· 상태 저장(stateful): 허용된 연결의 응답과</text>
+  <text x="1241" y="365" class="s">  아웃바운드 응답 트래픽은 자동 허용</text>
+
+  <!-- Route Table -->
+  <rect x="1225" y="405" width="345" height="125" rx="12" fill="#fffaf3" stroke="#c2410c" stroke-width="1.5"/>
+  <text x="1241" y="433" class="h" style="fill:#9a3412">Route Table (rt-public)</text>
+  <text x="1241" y="460" class="t mono b">0.0.0.0/0   → Internet</text>
+  <text x="1241" y="481" class="s">  사용자 정의 경로 = AWS의 0.0.0.0/0 → IGW</text>
+  <text x="1241" y="507" class="t mono">10.0.0.0/16 → VnetLocal</text>
+  <text x="1241" y="524" class="s">  (시스템 경로, VNet 내부 통신)</text>
+
+  <!-- IAM -->
+  <rect x="1225" y="545" width="345" height="350" rx="12" fill="#faf7ff" stroke="#8250df" stroke-width="1.5"/>
+  <text x="1241" y="573" class="h" style="fill:#6639ba">IAM 최소권한 (관리 영역)</text>
+  <rect x="1241" y="586" width="313" height="56" rx="8" fill="#ffffff" stroke="#8250df"/>
+  <text x="1253" y="608" class="lbl">Entra ID 서비스 주체</text>
+  <text x="1253" y="630" class="s mono">sp-b6-1-web-operator (인증서 로그인)</text>
+  <path d="M1397,644 V664" stroke="#8250df" stroke-width="1.8" marker-end="url(#aP)"/>
+  <text x="1405" y="660" class="s">역할 할당</text>
+  <rect x="1241" y="668" width="313" height="56" rx="8" fill="#ffffff" stroke="#8250df"/>
+  <text x="1253" y="690" class="lbl">커스텀 역할 "B6-1 Web Infra Operator"</text>
+  <text x="1253" y="712" class="s">할당 범위: rg-b6-1 한정 (48개 작업)</text>
+  <text x="1241" y="748" class="s b">허용</text>
+  <text x="1241" y="768" class="s">Network: VNet·Subnet·RT·NSG·PIP·NIC</text>
+  <text x="1241" y="787" class="s">Compute: VM·Disk / ARM 배포(deployments)</text>
+  <text x="1241" y="813" class="s b">미부여</text>
+  <text x="1241" y="833" class="s">Owner·Contributor·AdministratorAccess 급 권한,</text>
+  <text x="1241" y="852" class="s">Storage·SQL 등 무관 서비스, 다른 RG,</text>
+  <text x="1241" y="871" class="s">역할 할당(Microsoft.Authorization/*)</text>
+
+  <!-- ===== 화살표 ===== -->
+  <!-- ① HTTP -->
+  <path d="M270,240 H318 V440 H355" fill="none" stroke="#1f6feb" stroke-width="2.6" marker-end="url(#aB)"/>
+  <path d="M502,440 H562" fill="none" stroke="#1f6feb" stroke-width="2.6" marker-end="url(#aB)"/>
+  <path d="M745,414 H802" fill="none" stroke="#1f6feb" stroke-width="2.6" marker-end="url(#aB)"/>
+  <rect x="280" y="208" width="104" height="22" rx="4" fill="#ffffff" stroke="#1f6feb"/>
+  <text x="288" y="224" class="lbl" style="fill:#1f6feb">① HTTP :80</text>
+
+  <!-- ② SSH -->
+  <path d="M270,462 H355" fill="none" stroke="#1a7f37" stroke-width="2.6" marker-end="url(#aG)"/>
+  <path d="M502,462 H562" fill="none" stroke="#1a7f37" stroke-width="2.6" marker-end="url(#aG)"/>
+  <path d="M745,432 H802" fill="none" stroke="#1a7f37" stroke-width="2.6" marker-end="url(#aG)"/>
+  <rect x="276" y="470" width="78" height="22" rx="4" fill="#ffffff" stroke="#1a7f37"/>
+  <text x="282" y="486" class="lbl" style="fill:#1a7f37">② SSH :22</text>
+
+  <!-- NIC → 프로세스 -->
+  <path d="M950,445 V459" fill="none" stroke="#57606a" stroke-width="2" marker-end="url(#aK)"/>
+
+  <!-- ③ 아웃바운드 -->
+  <path d="M805,640 H700 V689" fill="none" stroke="#c2410c" stroke-width="2.4" stroke-dasharray="8 5" marker-end="url(#aO)"/>
+  <path d="M560,711 H445 V528" fill="none" stroke="#c2410c" stroke-width="2.4" stroke-dasharray="8 5" marker-end="url(#aO)"/>
+  <path d="M380,525 V560 H300 V800 H273" fill="none" stroke="#c2410c" stroke-width="2.4" stroke-dasharray="8 5" marker-end="url(#aO)"/>
+  <rect x="452" y="742" width="200" height="22" rx="4" fill="#ffffff" stroke="#c2410c"/>
+  <text x="459" y="758" class="lbl" style="fill:#c2410c">③ 아웃바운드 0.0.0.0/0</text>
+
+  <!-- ④ 관리 API -->
+  <path d="M155,530 V587" fill="none" stroke="#8250df" stroke-width="2.4" stroke-dasharray="3 4" marker-end="url(#aP)"/>
+  <path d="M270,640 H342" fill="none" stroke="#8250df" stroke-width="2.4" stroke-dasharray="3 4" marker-end="url(#aP)"/>
+  <rect x="164" y="545" width="92" height="22" rx="4" fill="#ffffff" stroke="#8250df"/>
+  <text x="171" y="561" class="lbl" style="fill:#8250df">④ 관리 API</text>
+
+  <!-- ===== 하단: 트래픽 흐름 설명 ===== -->
+  <rect x="40" y="915" width="1530" height="170" rx="12" fill="#f6f8fa" stroke="#d0d7de"/>
+  <text x="60" y="945" class="h">트래픽 흐름</text>
+  <text x="60" y="975" class="t"><tspan class="b" style="fill:#1f6feb">① HTTP</tspan>  인터넷 → Azure 엣지(IGW 역할) → Public IP 20.249.58.78 (1:1 NAT) → NSG 규칙 100 허용 → NIC 10.0.1.4 → Nginx :80 → 응답은 같은 경로로 자동 허용</text>
+  <text x="60" y="1003" class="t"><tspan class="b" style="fill:#1a7f37">② SSH</tspan>  학습자 PC(내 IP/32) → Azure 엣지 → Public IP → NSG 규칙 110 허용 → sshd :22 · 다른 출발지는 규칙 65500 DenyAllInBound로 차단</text>
+  <text x="60" y="1031" class="t"><tspan class="b" style="fill:#c2410c">③ 아웃바운드</tspan>  VM → 서브넷의 rt-public 경로 0.0.0.0/0 → Internet → Public IP로 SNAT → example.com / apt 저장소 (curl https://example.com → 200)</text>
+  <text x="60" y="1059" class="t"><tspan class="b" style="fill:#8250df">④ 관리</tspan>  az CLI(서비스 주체) → Azure Resource Manager → RBAC 검사(rg-b6-1 범위 커스텀 역할) → 리소스 생성·변경 · NSG는 패킷(data plane), RBAC은 API 호출(control plane)을 통제</text>
+</svg>

@@ -1,0 +1,66 @@
+# 실험: Public Subnet의 기본 경로(0.0.0.0/0 → Internet)가 왜 필요한가 — 2026-12-05 20:13:22 KST
+## 1) NIC에 실제 적용되는 경로 (사용자 경로가 시스템 기본 경로를 덮어씀)
+$ az network nic show-effective-route-table -g rg-b6-1 -n nic-web -o table
+Source    State    Prefix             NextHop
+--------  -------  -----------------  ---------
+Default   Active   10.0.0.0/16        VnetLocal
+User      Active   0.0.0.0/0          Internet
+Default   Invalid  0.0.0.0/0          Internet
+Default   Active   10.0.0.0/8         None
+Default   Active   127.0.0.0/8        None
+... (그 외 Azure 예약/사설 대역 → None 시스템 경로 131개 생략)
+
+## 2) 기본 경로의 next hop을 None(블랙홀)으로 변경 20:13:25
+$ az network route-table route update -g rg-b6-1 --route-table-name rt-public -n default-to-internet --next-hop-type None
+0.0.0.0/0	None	Succeeded
+
+## 3) 영향 확인 (로컬 PC → 공인 IP) 20:13:41
+$ curl -s --max-time 8 -o /dev/null -w '%{http_code}\n' http://20.249.58.78/health
+000
+(curl exit code: 28)
+$ ssh -o ConnectTimeout=8 azureuser@20.249.58.78 true
+ssh: connect to host 20.249.58.78 port 22: Operation timed out
+(ssh exit code: 255)
+  ↳ NSG 규칙은 그대로인데 HTTP·SSH 모두 타임아웃 → 경로 쪽 확인
+
+## 4) 검증 — 패킷 캡처로 '요청은 도착하고 응답이 버려지는지' 확인
+  ※ 처음에는 Network Watcher show-next-hop으로 확인하려 했지만 근거로 쓸 수 없었다.
+    - 목적지 203.0.113.10(문서용 예약 주소)은 경로를 복구한 뒤에도 None (8.8.8.8·1.1.1.1은 Internet) → 특수 대역
+    - 목적지 8.8.8.8로 재실험: 경로를 None으로 바꾸고 13초 뒤(20:15:51)에도 Internet. 실제 트래픽은 20:15:43에 이미 끊김 → 진단 결과가 늦게 반영됨
+    그래서 VM에서 tcpdump를 미리 실행해 둔 뒤 다시 실험했다.
+azureuser@vm-web:~$ sudo timeout 120 tcpdump -i eth0 -nn 'tcp port 80 and host <내 IP>' -w /tmp/bh.pcap &
+(tcpdump 실행 중)
+$ az network route-table route update ... -n default-to-internet --next-hop-type None   # 20:16:30
+0.0.0.0/0	None	Succeeded
+$ curl -s --max-time 8 -o /dev/null -w '%{http_code}\n' http://20.249.58.78/health   # 20:16:33
+000
+(curl exit code: 28)
+
+## 5) 복구 — next hop을 Internet으로 되돌림 20:16:41
+$ az network route-table route update ... -n default-to-internet --next-hop-type Internet
+0.0.0.0/0	Internet	Succeeded
+$ curl -si http://20.249.58.78/health   # 20:16:47
+HTTP/1.1 200 OK
+OK
+
+## 6) 블랙홀 구간의 캡처 내용 (VM eth0)
+azureuser@vm-web:~$ sudo tcpdump -nn -tttt -r /tmp/bh.pcap
+11:16:33.917 IP 121.135.x.x.51872 > 10.0.1.4.80: Flags [SEW], seq 1102625373, win 65535, options [mss 1386,nop,wsca
+11:16:33.917 IP 10.0.1.4.80 > 121.135.x.x.51872: Flags [S.E], seq 2946266392, ack 1102625374, win 65160, options [m
+11:16:34.917 IP 121.135.x.x.51872 > 10.0.1.4.80: Flags [S], seq 1102625373, win 65535, options [mss 1386,nop,wscale
+11:16:34.917 IP 10.0.1.4.80 > 121.135.x.x.51872: Flags [S.E], seq 2946266392, ack 1102625374, win 65160, options [m
+11:16:35.920 IP 121.135.x.x.51872 > 10.0.1.4.80: Flags [S], seq 1102625373, win 65535, options [mss 1386,nop,wscale
+11:16:35.920 IP 10.0.1.4.80 > 121.135.x.x.51872: Flags [S.E], seq 2946266392, ack 1102625374, win 65160, options [m
+11:16:36.926 IP 121.135.x.x.51872 > 10.0.1.4.80: Flags [S], seq 1102625373, win 65535, options [mss 1386,nop,wscale
+11:16:36.926 IP 10.0.1.4.80 > 121.135.x.x.51872: Flags [S.E], seq 2946266392, ack 1102625374, win 65160, options [m
+11:16:37.923 IP 121.135.x.x.51872 > 10.0.1.4.80: Flags [S], seq 1102625373, win 65535, options [mss 1386,nop,wscale
+11:16:37.923 IP 10.0.1.4.80 > 121.135.x.x.51872: Flags [S.E], seq 2946266392, ack 1102625374, win 65160, options [m
+11:16:38.932 IP 121.135.x.x.51872 > 10.0.1.4.80: Flags [S], seq 1102625373, win 65535, options [mss 1386,nop,wscale
+11:16:38.932 IP 10.0.1.4.80 > 121.135.x.x.51872: Flags [S.E], seq 2946266392, ack 1102625374, win 65160, options [m
+11:16:39.988 IP 10.0.1.4.80 > 121.135.x.x.51872: Flags [S.E], seq 2946266392, ack 1102625374, win 65160, options [m
+11:16:40.936 IP 121.135.x.x.51872 > 10.0.1.4.80: Flags [S], seq 1102625373, win 65535, options [mss 1386,nop,wscale
+11:16:40.936 IP 10.0.1.4.80 > 121.135.x.x.51872: Flags [S.], seq 2946266392, ack 1102625374, win 65160, options [ms
+11:16:42.996 IP 10.0.1.4.80 > 121.135.x.x.51872: Flags [S.], seq 2946266392, ack 1102625374, win 65160, options [ms
+  ↳ 클라이언트 SYN은 1초 간격으로 계속 도착한다(재전송 = 클라이언트가 SYN-ACK를 못 받음). VM은 매번 SYN-ACK([S.])로 응답하지만 ACK는 한 번도 오지 않는다.
+    → 인바운드 경로(인터넷 → 공인 IP → NIC)는 Route Table과 무관하게 살아 있고, VM이 인터넷 주소로 보내는 응답만 0.0.0.0/0 → None에서 버려졌다.
+    → Public Subnet의 기본 경로(AWS: 0.0.0.0/0 → IGW)는 VM이 먼저 나가는 트래픽뿐 아니라 외부 클라이언트에게 돌려주는 응답에도 필요하다.

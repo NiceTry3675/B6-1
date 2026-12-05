@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <title>Hello Cloud — B6-1</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    :root { color-scheme: light; }
+    body { margin: 0; font-family: -apple-system, "Apple SD Gothic Neo", "Segoe UI", sans-serif;
+           background: #f4f6f8; color: #1d2733; display: grid; place-items: center; min-height: 100vh; }
+    main { background: #fff; border-radius: 12px; padding: 40px 48px; box-shadow: 0 2px 12px rgba(0,0,0,.08);
+           max-width: 560px; }
+    h1 { margin: 0 0 8px; font-size: 40px; }
+    p.lead { margin: 0 0 24px; color: #4a5866; }
+    table { border-collapse: collapse; width: 100%; font-size: 15px; }
+    th, td { text-align: left; padding: 8px 4px; border-top: 1px solid #e5e9ed; }
+    th { color: #6b7a88; font-weight: 500; width: 40%; }
+    code { font-family: ui-monospace, Menlo, monospace; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Hello Cloud</h1>
+    <p class="lead">Codyssey B6-1 · Azure VNet 위 Nginx 웹 서비스</p>
+    <table>
+      <tr><th>Host</th><td><code>__HOSTNAME__</code></td></tr>
+      <tr><th>Private IP</th><td><code>__PRIVATE_IP__</code></td></tr>
+      <tr><th>Region</th><td><code>koreacentral (Seoul)</code></td></tr>
+      <tr><th>Web server</th><td><code>__NGINX_VERSION__</code></td></tr>
+      <tr><th>Health check</th><td><code>GET /health → 200 OK</code></td></tr>
+      <tr><th>Deployed at</th><td><code>__DEPLOYED_AT__</code></td></tr>
+    </table>
+  </main>
+</body>
+</html>

@@ -1,0 +1,31 @@
+# 로컬 PC → SSH 접속 (키 인증, NSG 규칙 110: 내 IP/32만 허용)
+$ ssh -i ~/.ssh/codyssey-b6-1 azureuser@20.249.58.78
+azureuser@vm-web:~$ hostname; lsb_release -ds
+vm-web
+Ubuntu 24.04.5 LTS
+azureuser@vm-web:~$ ip -4 -br addr show eth0
+eth0             UP             10.0.1.4/24 metric 100 
+azureuser@vm-web:~$ ip route | head -2
+default via 10.0.1.1 dev eth0 proto dhcp src 10.0.1.4 metric 100 
+10.0.1.0/24 dev eth0 proto kernel scope link src 10.0.1.4 metric 100 
+azureuser@vm-web:~$ systemctl is-active nginx; nginx -v
+active
+nginx version: nginx/1.24.0 (Ubuntu)
+azureuser@vm-web:~$ curl -s -o /dev/null -w '%{http_code}\n' http://localhost
+200
+azureuser@vm-web:~$ curl -si http://localhost/health
+HTTP/1.1 200 OK
+Server: nginx
+Date: Sat, 05 Dec 2026 11:05:07 GMT
+Content-Type: text/plain
+Content-Length: 3
+Connection: keep-alive
+
+OK
+azureuser@vm-web:~$ curl -sS -o /dev/null -w 'example.com -> %{http_code}\n' https://example.com   # 아웃바운드
+example.com -> 200
+azureuser@vm-web:~$ sudo ss -tlnp | grep -E ':(80|22) '
+LISTEN 0.0.0.0:80 users:(("nginx",pid=2399,fd=5),("nginx",pid=2398,fd=5),("nginx",pid=2166,fd=5))
+LISTEN 0.0.0.0:22 users:(("sshd",pid=1447,fd=3),("systemd",pid=1,fd=190))
+LISTEN [::]:80 users:(("nginx",pid=2399,fd=6),("nginx",pid=2398,fd=6),("nginx",pid=2166,fd=6))
+LISTEN [::]:22 users:(("sshd",pid=1447,fd=4),("systemd",pid=1,fd=191))
