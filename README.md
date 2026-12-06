@@ -8,7 +8,7 @@
 | --- | --- |
 | 아키텍처 다이어그램 | [`docs/architecture.png`](docs/architecture.png) (원본 SVG: [`docs/src/architecture.svg`](docs/src/architecture.svg)) |
 | 웹 서비스 외부 접속 증빙 | 이 문서의 [4. 외부 접속 검증](#4-외부-접속-검증-방식-a--b) + [`docs/screenshots/`](docs/screenshots/) |
-| 트러블슈팅 보고서 | [`docs/troubleshooting.md`](docs/troubleshooting.md) (4건: 실제 발생 3건 + 통신 오류 의도적 재현 1건) |
+| 트러블슈팅 보고서 | [`docs/troubleshooting.md`](docs/troubleshooting.md) (5건: 실제 발생 4건 + 통신 오류 의도적 재현 1건) |
 | 리소스 정리 체크리스트 | [`docs/cleanup-checklist.md`](docs/cleanup-checklist.md) |
 | 개념 학습 가이드 (초보자용) | [`docs/study-guide.md`](docs/study-guide.md) — IP·CIDR·포트부터 VPC·보안 그룹·IAM·비용까지 이 실습 값으로 설명 |
 | 평가 문항별 답변 | [`docs/explanation.md`](docs/explanation.md) — 문항마다 개념 → 이 실습에서는 → 말로 답해 보기 → 근거 |
@@ -63,7 +63,7 @@
 | 80은 `0.0.0.0/0`, 22는 내 IP만, 전체 포트 허용 규칙 없음 | ✅ | [04-azure-resources](docs/screenshots/04-azure-resources.png), [06-ssh-source-restriction](docs/screenshots/06-ssh-source-restriction.png) |
 | IAM 1개, 필요한 범위로 제한, 관리자 권한 없음 | ✅ 서비스 주체 1개, RG 범위 커스텀 역할 48개 작업 | [05-iam-least-privilege](docs/screenshots/05-iam-least-privilege.png) |
 | 외부 접속 검증 (A/B) | ✅ A + B | [4장](#4-외부-접속-검증-방식-a--b) |
-| 리소스 정리 + 근거 | ⏳ 직접 확인 후 정리 예정 | [cleanup-checklist](docs/cleanup-checklist.md) |
+| 리소스 정리 + 근거 | ✅ 2026-12-06 01:31 KST 정리 완료, 남은 리소스 0건 (Activity Log로 삭제 순서 확인) | [cleanup-checklist](docs/cleanup-checklist.md), [10-cleanup-run](docs/screenshots/10-cleanup-run.png), [11-cleanup-verify](docs/screenshots/11-cleanup-verify.png) |
 
 ## 4. 외부 접속 검증 방식 (A + B)
 
@@ -74,7 +74,7 @@
 | **(B) 헬스체크** | `GET http://20.249.58.78/health` | `HTTP/1.1 200 OK`, 본문 `OK` |
 | (A) 브라우저 | `http://20.249.58.78` | "Hello Cloud" 페이지 (호스트 `vm-web`, 사설 IP `10.0.1.4`, nginx/1.24.0 표시) |
 
-> 공인 IP `20.249.58.78`은 실습 리소스를 정리하면 반납되므로 이후에는 접속되지 않는다.
+> 공인 IP `20.249.58.78`은 2026-12-06 01:28 KST 리소스 정리 때 반납했다. 지금은 접속되지 않는다(정리 후 `curl` → 연결 실패). 위 결과와 스크린샷은 정리 전에 기록한 것이다.
 
 ```bash
 curl -i http://20.249.58.78/health

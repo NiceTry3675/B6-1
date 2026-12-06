@@ -1,0 +1,37 @@
+########## 정리 후 독립 확인 — Owner 계정 (2026-12-06 01:32:54 KST) ##########
+
+$ az group list --query "[].name" -o tsv
+<다른 프로젝트 RG>
+  → rg-b6-1, NetworkWatcherRG 없음 (남은 것은 이 실습과 무관한 다른 프로젝트 RG 1개)
+
+$ az resource list --tag project=codyssey-b6-1 --query "length(@)"             → 0
+$ az network watcher list --query "length(@)"                                  → 0
+$ az network public-ip list --query "length(@)"   (구독 전체)              → 0
+$ az network vnet list --query "length(@)"        (구독 전체)              → 0
+
+$ az rest GET graph.microsoft.com/v1.0/directory/deletedItems/microsoft.graph.application (sp-b6-1-web-operator)
+Name                  DeletedDateTime
+--------------------  --------------------
+sp-b6-1-web-operator  2026-12-05T16:31:20Z
+  → 활성 앱/SP 목록에는 없음(0개), Entra '삭제된 애플리케이션'에 30일 보관 후 자동 영구 삭제
+
+$ curl -m 8 http://20.249.58.78/health   (반납된 공인 IP)
+HTTP 000
+  → curl exit=7 (7 = 연결 실패: 더 이상 이 IP에 서버 없음)
+
+$ ssh-keygen -F 20.249.58.78
+  → known_hosts 항목 없음
+
+$ az monitor activity-log list (2026-12-05 16:27~16:40 UTC, 성공한 delete 작업, 시간은 KST로 변환)
+KST       작업                                                       리소스
+01:28:14  Microsoft.Compute/disks/delete                           osdisk-vm-web
+01:28:18  Microsoft.Compute/virtualMachines/delete                 vm-web
+01:28:29  Microsoft.Network/networkInterfaces/delete               nic-web
+01:28:35  Microsoft.Network/publicIPAddresses/delete               pip-web
+01:28:47  Microsoft.Network/virtualNetworks/delete                 vnet-b6-1
+01:28:52  Microsoft.Authorization/roleAssignments/delete           <GUID>
+01:28:57  Microsoft.Authorization/roleDefinitions/delete           <GUID>
+01:29:35  Microsoft.Network/routeTables/delete                     rt-public
+01:29:37  Microsoft.Network/networkSecurityGroups/delete           nsg-web
+01:29:59  Microsoft.Resources/subscriptions/resourcegroups/delete  rg-b6-1
+01:30:45  Microsoft.Network/networkWatchers/delete                 NetworkWatcher_koreacentral

@@ -1,6 +1,6 @@
 # 트러블슈팅 보고서 — B6-1 (Azure CLI)
 
-- 작업일: 2026-12-05 (시각은 KST, Azure 응답의 `Z` 표기는 UTC = KST−9h)
+- 작업일: 2026-12-05 ~ 12-06 (시각은 KST, Azure 응답의 `Z` 표기는 UTC = KST−9h)
 - 환경: Azure for Students 구독, 리전 `koreacentral`, 리소스 그룹 `rg-b6-1`, az CLI 2.92.0
 - 인프라 구축은 최소권한 서비스 주체 `sp-b6-1-web-operator`(커스텀 역할 `B6-1 Web Infra Operator`, `rg-b6-1` 범위)로 수행했고, 구독 Owner 계정은 사전 준비와 진단에만 썼다.
 - 원본 로그: [`docs/logs/`](logs/) · 스크린샷: [`docs/screenshots/`](screenshots/) (구독/객체 ID는 `<GUID>`, 개인 IP는 `121.135.x.x`로 가림)
@@ -13,6 +13,7 @@
 | [TS-2](#ts-2-외부에서-http-접속-시-타임아웃-통신) | 통신 (NSG) | 외부에서 `http://<공인IP>` 접속 시 타임아웃, SSH는 정상 | NSG HTTP 허용 규칙의 포트가 80이 아닌 8080 | 의도적 재현 |
 | [TS-3](#ts-3-vnet-생성-시-missingsubscriptionregistration-구독-설정) | 구독 설정 | `az network vnet create` → `MissingSubscriptionRegistration` | 새 구독에 `Microsoft.Network`/`Compute` 공급자가 등록되어 있지 않았고, 서비스 주체는 등록 권한이 없다 | 실제 발생 |
 | [TS-4](#ts-4-서비스-주체-로그인-시-no-subscriptions-found-권한-전파) | 권한 (전파) | 서비스 주체 `az login` → `No subscriptions found` | 역할 할당 직후 전파 지연 | 실제 발생 |
+| [TS-5](#ts-5-정리-중-서브넷-연결-해제가-invalidresourcereference로-실패-정리) | 정리 (CLI 문법) | 정리 스크립트의 서브넷 NSG·Route Table 연결 해제 → `InvalidResourceReference`, 이어서 NSG·RT 삭제 실패 | 연결 해제 값으로 `""`을 넘겼는데, CLI가 이것을 "이름이 빈 NSG"로 해석했다(해제는 `null`) | 실제 발생 |
 
 ---
 
@@ -80,8 +81,24 @@
 
 ---
 
+## TS-5. 정리 중 서브넷 연결 해제가 `InvalidResourceReference`로 실패 (정리)
+
+> 원본 로그: [`logs/cleanup-20261206-012808.log`](logs/cleanup-20261206-012808.log), [`logs/cleanup-verify-20261206-013254.log`](logs/cleanup-verify-20261206-013254.log) · 스크린샷: [10-cleanup-run](screenshots/10-cleanup-run.png), [11-cleanup-verify](screenshots/11-cleanup-verify.png)
+
+| 항목 | 내용 |
+| --- | --- |
+| **증상** | 2026-12-06 01:28:33 정리 스크립트 [5]단계 `az network vnet subnet update ... --network-security-group "" --route-table ""` 실패:<br>`(InvalidResourceReference) Resource /subscriptions/<GUID>/resourceGroups/RG-B6-1/providers/Microsoft.Network/networkSecurityGroups/ referenced by resource .../subnets/snet-public was not found.`<br>이어서 [6] NSG 삭제 → `InUseNetworkSecurityGroupCannotBeDeleted`, [7] Route Table 삭제 → `InUseRouteTableCannotBeDeleted`. [9]단계 조회에서 RG 안에 `nsg-web`, `rt-public` 2개가 남아 있었다. |
+| **원인 가설** | ① 서브넷을 아직 다른 리소스(NIC)가 쓰고 있어서 변경이 거부됐다.<br>② 서비스 주체에 서브넷 변경 권한이 없다.<br>③ 빈 문자열 `""`이 "연결 해제"가 아니라 **"이름이 빈 NSG를 연결하라"**로 해석됐다. |
+| **검증** | - NIC는 [3]단계에서 이미 지워졌다(Activity Log `networkInterfaces/delete` 01:28:29). 그리고 오류 코드가 "사용 중"이 아니라 "참조한 리소스 없음"이다 → ① 기각.<br>- 오류 코드가 `AuthorizationFailed`가 아니다. 같은 서비스 주체가 구축 때 같은 명령(`az network vnet subnet update`, [`infra/10-network.sh`](../infra/10-network.sh))으로 NSG·RT를 연결했다 → ② 기각.<br>- 오류 속 참조 ID가 `.../networkSecurityGroups/`에서 **이름 없이 끝난다.** CLI가 `""`을 NSG 이름으로 받아 리소스 ID를 조립했다는 뜻이다 → ③ 지지.<br>- 설치된 CLI(2.92.0)의 `az network vnet subnet update --help`: `--network-security-group`과 `--route-table` 모두 "**Use null to detach it.**"이라고 적혀 있고, 예시도 `--nsg null`이다 → ③ 확정. |
+| **조치** | 스크립트는 일부 단계가 실패해도 다음 단계로 가도록(`set -e` 없음) 짜여 있었다. 그래서 정리는 이렇게 이어졌다.<br>1. [8] VNet 삭제 **성공**(01:28:47). 서브넷에 NSG·RT가 붙어 있어도 NIC 같은 "입주자"가 없으면 VNet은 지워진다. 연결은 서브넷과 함께 사라졌다.<br>2. 남은 `nsg-web`·`rt-public`은 [12] RG 삭제가 함께 지웠다. Activity Log 기록: `routeTables/delete` 01:29:35, `networkSecurityGroups/delete` 01:29:37, `resourcegroups/delete` 01:29:59.<br>3. 스크립트의 연결 해제 값을 `--network-security-group null --route-table null`로 고치고 주석으로 이유를 남겼다. |
+| **결과** | 정리 스크립트의 3단계 확인과 Owner 계정의 독립 확인 모두 남은 리소스 **0건**이다(`rg-b6-1` 없음, `nsg-web`·`rt-public` 0개, `cleanup=required` 태그 리소스 0개). 최종 상태는 정상이다.<br>※ 고친 `null` 문법은 리소스를 이미 다 지운 뒤라 **실제로 다시 실행해 검증하지 못했다.** 근거는 설치된 CLI 도움말의 공식 예시다. |
+| **재발 방지** | 1. "값 비우기"(연결 해제, 초기화)는 도구마다 문법이 다르다(`""`, `null`, `--remove`). 짐작하지 말고 **`--help`의 예시**를 먼저 확인한다.<br>2. 정리 스크립트는 한 단계가 실패해도 **멈추지 않고 끝까지 진행**한다. 중간에 멈추면 과금 리소스(공인 IP, 디스크)가 남을 수 있기 때문이다. 대신 **마지막에 조회로 0건을 확인**하는 단계를 둔다. 이번에도 RG 삭제가 남은 것을 회수했고, 확인 단계가 그것을 보여 줬다.<br>3. 개별 삭제 직후 "RG 안에 남은 리소스" 목록([9]단계)을 찍어서 실패가 바로 드러나게 한다. |
+
+---
+
 ## 배운 점
 
 - **NSG와 RBAC은 통제 대상이 다르다.** NSG는 VM으로 들어오는 **패킷**(data plane)을, RBAC은 리소스를 만들고 바꾸는 **API 호출**(control plane)을 통제한다. TS-2는 패킷이 막힌 문제(타임아웃)였고, TS-1·TS-4는 API 호출이 막힌 문제(`AuthorizationFailed`)였다. 증상의 모양부터 다르다.
 - **최소권한은 처음부터 정확히 설계하기보다, 거부 로그로 좁혀 가며 맞추는 작업에 가깝다.** 오류 메시지가 빠진 action을 정확히 알려 주므로 그 작업만 추가한다. 와일드카드(`*`)나 Contributor로 "일단 되게" 만들고 싶은 유혹을 피했다. 최종 역할은 48개 작업, 와일드카드 0개, DataActions 0개다.
+- **정리는 "지웠다"가 아니라 "조회해서 0건"으로 끝난다.** TS-5처럼 개별 삭제가 실패해도 스크립트가 끝까지 진행하고, 마지막 조회와 Activity Log가 무엇이 언제 지워졌는지 보여 줬다.
 - **클라우드의 권한 변경은 즉시 반영되지 않는다(최종 일관성).** 실패가 이어지면 "설정이 틀렸다"와 "아직 반영 전이다"를 구분하는 검증(여러 범위에서 조회, 토큰 재발급)이 필요하다.
